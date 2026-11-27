@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { extractApiErrorMessage } from "../../api/errors";
 import type { components, paths } from "../../api/schema";
 
 export type CatalogEntity = components["schemas"]["MetadataEntity"] & { source?: "custom" };
@@ -25,7 +26,7 @@ const api = createClient<paths>();
 export async function loadCatalog(signal: AbortSignal, client = api): Promise<CatalogEntity[]> {
   const { data, error } = await client.GET("/api/v1/api-explorer/entities", { signal });
   if (!Array.isArray(data)) {
-    throw new Error(error?.error?.message || "Katalog gagal dimuat. Periksa backend lokal.");
+    throw new Error(extractApiErrorMessage(error, "Katalog gagal dimuat. Periksa backend lokal.", false));
   }
   return data;
 }
@@ -33,7 +34,7 @@ export async function loadCatalog(signal: AbortSignal, client = api): Promise<Ca
 export async function loadCustomCatalog(signal: AbortSignal, client = api): Promise<CatalogEntity[]> {
   const { data, error } = await client.GET("/api/v1/api-explorer/custom-entities", { signal });
   if (!Array.isArray(data)) {
-    throw new Error(error?.error?.message || "Katalog custom gagal dimuat.");
+    throw new Error(extractApiErrorMessage(error, "Katalog custom gagal dimuat.", false));
   }
   return data.map(entity => ({ ...entity, source: "custom" }));
 }
@@ -49,7 +50,7 @@ async function loadPreview(
 ): Promise<PreviewCustomer[]> {
   const { data, error, response } = await client.GET(path, { signal, params: { query } });
   if (!Array.isArray(data)) {
-    throw new Error(error?.error?.message || "Contoh data gagal dimuat.");
+    throw new Error(extractApiErrorMessage(error, "Contoh data gagal dimuat.", false));
   }
   if (onCount) {
     const raw = response.headers.get("X-Total-Count")?.trim() ?? "";

@@ -1,6 +1,7 @@
 import { Alert, Button, Empty, Input, Modal, Skeleton, Spin, Tabs, theme } from "antd";
 import { ApiOutlined, AppstoreOutlined, BarsOutlined, CodeOutlined, DatabaseOutlined, ReloadOutlined, RightOutlined, SearchOutlined } from "@ant-design/icons";
 import { useEffect, useState } from "react";
+import { toErrorMessage } from "../../api/errors";
 import { PageHeader } from "../../components/PageHeader";
 import {
   endpointKey, filterEndpoints, groupEndpoints, loadCatalog, loadCustomCatalog,
@@ -165,9 +166,7 @@ function useCatalog(load: typeof loadCatalog, fallback: string) {
       },
       reason => {
         if (controller.signal.aborted) return;
-        const message = reason instanceof Error && !(reason instanceof TypeError)
-          ? reason.message : fallback;
-        setCatalog({ status: "error", message });
+        setCatalog({ status: "error", message: toErrorMessage(reason, fallback) });
       },
     );
     return () => controller.abort();
@@ -204,7 +203,7 @@ export function CatalogPage() {
       />
       {loading && (
         <div
-          className={entities.length === 0 ? "catalog-state-box" : "catalog-state-banner"}
+          className={entities.length === 0 ? "workspace-state-box catalog-state-box" : "catalog-state-banner"}
           role="status"
           aria-live="polite"
           style={
@@ -213,7 +212,7 @@ export function CatalogPage() {
               : undefined
           }
         >
-          <div className="catalog-state-spinner">
+          <div className="workspace-state-spinner">
             <Spin size={entities.length === 0 ? "default" : "small"} />
             <span>Memuat katalog endpoint…</span>
           </div>
@@ -238,7 +237,7 @@ export function CatalogPage() {
         ))}
       {allReady && entities.length === 0 && (
         <div
-          className="catalog-state-box"
+          className="workspace-state-box catalog-state-box"
           role="status"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
@@ -285,7 +284,7 @@ export function CatalogPage() {
             </p>
             {results.length === 0 ? (
               <div
-                className="catalog-state-box"
+                className="workspace-state-box catalog-state-box"
                 style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
               >
                 <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="Tidak ada endpoint yang cocok.">

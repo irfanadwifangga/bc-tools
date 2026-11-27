@@ -2,6 +2,7 @@ import { Alert, Button, Empty, Form, Input, Select, Skeleton, Spin, Table, Tag, 
 import type { ColumnsType } from "antd/es/table";
 import { SearchOutlined } from "@ant-design/icons";
 import { useEffect, useId, useRef, useState } from "react";
+import { toErrorMessage } from "../../api/errors";
 import {
   searchObjectAccess,
   type AccessFilter,
@@ -88,11 +89,10 @@ export function ObjectSearchTab({
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
-        const message =
-          reason instanceof Error && !(reason instanceof TypeError) && reason.message
-            ? reason.message
-            : "Pencarian akses objek gagal dimuat.";
-        setState({ status: "error", message });
+        setState({
+          status: "error",
+          message: toErrorMessage(reason, "Pencarian akses objek gagal dimuat."),
+        });
       }
     }
   }
@@ -104,7 +104,7 @@ export function ObjectSearchTab({
       render: (_, row) => (
         <div>
           <Tag>{row.objectType}</Tag>
-          <Typography.Text strong className="pa-mono">
+          <Typography.Text strong className="workspace-mono">
             {row.objectId}
           </Typography.Text>{" "}
           <span>{row.objectName}</span>
@@ -117,7 +117,7 @@ export function ObjectSearchTab({
       key: "roleId",
       render: (value: string, row) => (
         <div>
-          <span className="pa-mono">{value}</span>
+          <span className="workspace-mono">{value}</span>
           {row.roleName && row.roleName !== value && (
             <div>
               <Typography.Text type="secondary">{row.roleName}</Typography.Text>
@@ -176,7 +176,7 @@ export function ObjectSearchTab({
         aria-label="Form pencarian akses objek"
       >
         <div className="pa-object-controls">
-          <div className="pa-filter-field">
+          <div className="workspace-filter-field">
             <label htmlFor={`${baseId}-obj-query`}>Nama atau ID objek</label>
             <Input
               id={`${baseId}-obj-query`}
@@ -191,7 +191,7 @@ export function ObjectSearchTab({
               }}
             />
           </div>
-          <div className="pa-filter-field">
+          <div className="workspace-filter-field">
             <label htmlFor={`${baseId}-obj-type`}>Jenis objek</label>
             <Select<ObjectTypeFilter>
               id={`${baseId}-obj-type`}
@@ -200,7 +200,7 @@ export function ObjectSearchTab({
               options={OBJECT_TYPE_OPTIONS}
             />
           </div>
-          <div className="pa-filter-field">
+          <div className="workspace-filter-field">
             <label htmlFor={`${baseId}-obj-access`}>Jenis akses</label>
             <Select<AccessFilter>
               id={`${baseId}-obj-access`}
@@ -209,7 +209,7 @@ export function ObjectSearchTab({
               options={ACCESS_OPTIONS}
             />
           </div>
-          <div className="pa-filter-field">
+          <div className="workspace-filter-field">
             <label htmlFor={`${baseId}-obj-company`}>Company</label>
             <Select<string>
               id={`${baseId}-obj-company`}
@@ -248,7 +248,7 @@ export function ObjectSearchTab({
 
       {state.status === "idle" && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
           <Empty
@@ -260,12 +260,12 @@ export function ObjectSearchTab({
 
       {state.status === "loading" && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           role="status"
           aria-live="polite"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
-          <div className="pa-state-spinner">
+          <div className="workspace-state-spinner">
             <Spin />
             <span>Mencari akses objek di Sandbox…</span>
           </div>
@@ -288,7 +288,7 @@ export function ObjectSearchTab({
 
       {state.status === "ready" && state.data.matches.length === 0 && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
           <Empty

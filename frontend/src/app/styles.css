@@ -121,6 +121,59 @@ body {
   overflow-wrap: anywhere;
 }
 
+.workspace-sheet--wide {
+  max-width: 1120px;
+}
+
+.workspace-sheet--wide .ant-pagination {
+  gap: 6px;
+}
+
+.workspace-filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.workspace-filter-field label,
+.workspace-filter-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--workspace-muted);
+}
+
+.workspace-switch-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+}
+
+.workspace-state-box {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  padding: 28px 20px;
+  border: 1px solid var(--workspace-line);
+  border-radius: 6px;
+  text-align: center;
+}
+
+.workspace-state-spinner {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--workspace-muted);
+}
+
+.workspace-mono {
+  font-family: var(--workspace-record-font);
+  overflow-wrap: anywhere;
+}
+
 .page-header {
   margin-block-end: 28px;
 }

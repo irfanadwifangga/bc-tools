@@ -2,6 +2,7 @@ import { ApiOutlined, ReloadOutlined } from "@ant-design/icons";
 import { Button } from "antd";
 import createClient from "openapi-fetch";
 import { useEffect, useRef, useState } from "react";
+import { extractApiErrorMessage, toErrorMessage } from "../../api/errors";
 import type { paths } from "../../api/schema";
 import { PageHeader } from "../../components/PageHeader";
 import {
@@ -52,23 +53,16 @@ const SDK_CAPABILITIES = [
 
 const api = createClient<paths>();
 
-function errorMessage(reason: unknown, fallback: string): string {
-  return reason instanceof Error && !(reason instanceof TypeError) && reason.message
-    ? reason.message
-    : fallback;
-}
-
 async function checkHealth(signal: AbortSignal, client = api): Promise<ServiceStatus> {
   try {
     const { data, error, response } = await client.GET("/api/v1/health", { signal });
     if (response.ok && data?.status === "ok") return { state: "ok" };
-    const detail = (error as { error?: { message?: string } } | undefined)?.error?.message;
     return {
       state: "error",
-      message: detail || "Backend lokal tidak merespons.",
+      message: extractApiErrorMessage(error, "Backend lokal tidak merespons.", false),
     };
   } catch (reason) {
-    return { state: "error", message: errorMessage(reason, "Backend lokal tidak terjangkau.") };
+    return { state: "error", message: toErrorMessage(reason, "Backend lokal tidak terjangkau.") };
   }
 }
 
@@ -86,7 +80,7 @@ async function fetchCount(
       ? { state: "ready", total: null, note: "Jumlah belum tersedia" }
       : { state: "ready", total };
   } catch (reason) {
-    return { state: "error", message: errorMessage(reason, "Data DEMO COMPANY gagal dimuat.") };
+    return { state: "error", message: toErrorMessage(reason, "Data DEMO COMPANY gagal dimuat.") };
   }
 }
 
@@ -100,14 +94,14 @@ export async function loadOverviewStatus(
       (list): CatalogCountStatus => ({ state: "ready", count: list.length }),
       (reason): CatalogCountStatus => ({
         state: "error",
-        message: errorMessage(reason, "Katalog standar gagal dimuat."),
+        message: toErrorMessage(reason, "Katalog standar gagal dimuat."),
       }),
     ),
     loadCustomCatalog(signal, client).then(
       (list): CatalogCountStatus => ({ state: "ready", count: list.length }),
       (reason): CatalogCountStatus => ({
         state: "error",
-        message: errorMessage(reason, "Katalog custom gagal dimuat."),
+        message: toErrorMessage(reason, "Katalog custom gagal dimuat."),
       }),
     ),
     fetchCount(loadCustomerPreview, signal, client),

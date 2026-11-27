@@ -5,8 +5,8 @@ from typing import Literal
 
 from bc_sdk import BCClient
 from bc_sdk.metadata import MetadataEntity
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
+
+from ...core.bc import CamelModel
 
 SnapshotSource = Literal["standard", "custom", "automation"]
 SnapshotSourceFilter = Literal["all", "standard", "custom", "automation"]
@@ -18,27 +18,19 @@ SNAPSHOT_SOURCES: tuple[SnapshotSourceFilter, ...] = (
 )
 
 
-class _CamelModel(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        serialize_by_alias=True,
-    )
-
-
-class SnapshotField(_CamelModel):
+class SnapshotField(CamelModel):
     name: str
     type: str
 
 
-class SnapshotEndpoint(_CamelModel):
+class SnapshotEndpoint(CamelModel):
     source: SnapshotSource
     name: str
     entity_type: str
     fields: list[SnapshotField]
 
 
-class SchemaSnapshotResponse(_CamelModel):
+class SchemaSnapshotResponse(CamelModel):
     schema_version: int = 1
     captured_at: str
     environment: str = "Sandbox"
@@ -91,13 +83,14 @@ def build_snapshot_response(
     )
 
 
-async def read_standard_and_automation_endpoints(
+async def read_snapshot_endpoints(
     client: BCClient,
     *,
     include_standard: bool,
     include_automation: bool,
+    include_custom: bool,
 ) -> list[SnapshotEndpoint]:
-    """Fetch standard and/or automation $metadata sequentially via bc_sdk."""
+    """Fetch requested standard, automation, and/or custom $metadata via one BCClient."""
     endpoints: list[SnapshotEndpoint] = []
     if include_standard:
         endpoints.extend(
@@ -106,5 +99,11 @@ async def read_standard_and_automation_endpoints(
     if include_automation:
         endpoints.extend(
             to_snapshot_endpoints("automation", await client.automation.list_metadata())
+        )
+    if include_custom:
+        endpoints.extend(
+            to_snapshot_endpoints(
+                "custom", await client.custom_metadata.list_entities()
+            )
         )
     return endpoints

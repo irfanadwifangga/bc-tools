@@ -2,6 +2,7 @@ import { Alert, Button, Empty, Select, Skeleton, Spin, Table, Tabs, Tag, Typogra
 import type { ColumnsType } from "antd/es/table";
 import { SwapOutlined } from "@ant-design/icons";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { toErrorMessage } from "../../api/errors";
 import {
   loadPermissionDiff,
   userDisplayLabel,
@@ -35,7 +36,7 @@ const objectDiffColumns: ColumnsType<DiffObjectItem> = [
     render: (_, row) => (
       <span>
         <Tag>{row.objectType}</Tag>
-        <Typography.Text strong className="pa-mono">
+        <Typography.Text strong className="workspace-mono">
           {row.objectId}
         </Typography.Text>{" "}
         <span>{row.objectName}</span>
@@ -179,11 +180,10 @@ export function DiffTab({
       }
     } catch (reason) {
       if (!controller.signal.aborted) {
-        const message =
-          reason instanceof Error && !(reason instanceof TypeError) && reason.message
-            ? reason.message
-            : "Perbandingan izin gagal dimuat.";
-        setState({ status: "error", message });
+        setState({
+          status: "error",
+          message: toErrorMessage(reason, "Perbandingan izin gagal dimuat."),
+        });
       }
     }
   }
@@ -191,7 +191,7 @@ export function DiffTab({
   return (
     <div>
       <div className="pa-diff-controls">
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-diff-mode`}>Mode</label>
           <Select<DiffKind>
             id={`${baseId}-diff-mode`}
@@ -203,7 +203,7 @@ export function DiffTab({
             ]}
           />
         </div>
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-diff-left`}>Kiri (A)</label>
           <Select<string>
             id={`${baseId}-diff-left`}
@@ -218,7 +218,7 @@ export function DiffTab({
             options={options}
           />
         </div>
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-diff-right`}>Kanan (B)</label>
           <Select<string>
             id={`${baseId}-diff-right`}
@@ -254,7 +254,7 @@ export function DiffTab({
 
       {state.status === "idle" && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
           <Empty
@@ -266,12 +266,12 @@ export function DiffTab({
 
       {state.status === "loading" && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           role="status"
           aria-live="polite"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
-          <div className="pa-state-spinner">
+          <div className="workspace-state-spinner">
             <Spin />
             <span>Menghitung perbedaan izin…</span>
           </div>

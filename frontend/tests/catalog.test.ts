@@ -1,7 +1,8 @@
 import { expect, test } from "bun:test";
 import createClient from "openapi-fetch";
+import { toErrorMessage } from "../src/api/errors";
 import type { paths } from "../src/api/schema";
-import { endpointKey, filterEndpoints, groupEndpoints, loadCustomCatalog, type CatalogEntity } from "../src/features/api-explorer/catalog";
+import { endpointKey, filterEndpoints, groupEndpoints, loadCatalog, loadCustomCatalog, type CatalogEntity } from "../src/features/api-explorer/catalog";
 
 const entities: CatalogEntity[] = ["customers", "customerPayments", "items"].map(name => ({
   name, entity_type: `Demo.${name}`, fields: [],
@@ -77,4 +78,25 @@ test("source filter narrows results to standard or custom endpoints alongside se
   expect(filterEndpoints(catalog, "customers", "standard")).toEqual([entities[0]]);
   expect(filterEndpoints(catalog, "creditLimit", "standard")).toEqual([]);
   expect(filterEndpoints(catalog, "creditLimit", "custom")).toEqual([custom]);
+});
+
+test("catalog loaders report backend messages, fallback errors, and mask TypeError", async () => {
+  const errorClient = createClient<paths>({
+    baseUrl: "http://localhost",
+    fetch: async request => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/v1/api-explorer/entities") {
+        return Response.json({ error: { code: "BC_ERR", message: "Standar gagal" } }, { status: 502 });
+      }
+      return Response.json({}, { status: 500 });
+    },
+  });
+
+  await expect(loadCatalog(new AbortController().signal, errorClient)).rejects.toThrow("Standar gagal");
+  await expect(loadCustomCatalog(new AbortController().signal, errorClient)).rejects.toThrow(
+    "Katalog custom gagal dimuat.",
+  );
+
+  expect(toErrorMessage(new TypeError("Failed to fetch"), "Fallback lokal")).toBe("Fallback lokal");
+  expect(toErrorMessage(new Error("Pesan valid"), "Fallback lokal")).toBe("Pesan valid");
 });

@@ -4,13 +4,14 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock, patch
 
 import pytest
+from bc_sdk import BCSettings
 from bc_sdk.errors import BCAuthError, BCNotFoundError
 from bc_sdk.metadata import MetadataEntity, MetadataField
 from fastapi.testclient import TestClient
 
 from backend.app.main import app
 
-_FACTORY = "backend.app.core.bc.make_bc_client"
+_FACTORY = "backend.app.core.bc.BCClient.from_settings"
 _ENDPOINT = "/api/v1/change-analyzer/snapshot"
 _TENANT = "11111111-1111-1111-1111-111111111111"
 _CLIENT = "22222222-2222-2222-2222-222222222222"
@@ -73,22 +74,19 @@ def test_snapshot_returns_sorted_all_sources_including_custom(
 ) -> None:
     monkeypatch.setenv("BC_CUSTOM_API_ROUTE", "ptmis/demo/v1.0")
     seen_routes: list[str | None] = []
+    clients: list[AsyncMock] = []
 
-    def fake_factory(
-        *,
-        require_company: bool,
-        custom_api_route: str | None = None,
-        timeout: float = 10.0,
-    ) -> AsyncMock:
-        assert require_company is False
+    def fake_factory(settings: BCSettings, *, timeout: float = 10.0) -> AsyncMock:
+        assert settings.company_id is None
         assert timeout == 10.0
-        seen_routes.append(custom_api_route)
+        seen_routes.append(settings.custom_api_route)
         client = AsyncMock()
         client.__aenter__ = AsyncMock(return_value=client)
         client.__aexit__ = AsyncMock(return_value=None)
         client.metadata.list_entities = AsyncMock(return_value=_sample_standard())
         client.automation.list_metadata = AsyncMock(return_value=_sample_automation())
         client.custom_metadata.list_entities = AsyncMock(return_value=_sample_custom())
+        clients.append(client)
         return client
 
     with patch(_FACTORY, side_effect=fake_factory), TestClient(app) as http:
@@ -96,7 +94,9 @@ def test_snapshot_returns_sorted_all_sources_including_custom(
 
     assert res.status_code == 200
     body = res.json()
-    assert seen_routes == [None, "ptmis/demo/v1.0"]
+    assert seen_routes == ["ptmis/demo/v1.0"]
+    assert len(clients) == 1
+    clients[0].__aexit__.assert_awaited_once()
     assert body["schemaVersion"] == 1
     assert body["environment"] == "Sandbox"
     assert body["customApiRoute"] == "ptmis/demo/v1.0"
@@ -108,6 +108,23 @@ def test_snapshot_returns_sorted_all_sources_including_custom(
         ("standard", "items"),
     ]
     assert [f["name"] for f in body["endpoints"][2]["fields"]] == ["displayName", "id"]
+
+
+def test_snapshot_rejects_invalid_custom_route_before_bc_calls(
+    sandbox_env: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("BC_CUSTOM_API_ROUTE", "https://example.invalid")
+    with (
+        patch("bc_sdk.client.MsalTokenProvider") as auth,
+        patch("bc_sdk.client.BCClient._request") as request_mock,
+        TestClient(app) as http,
+    ):
+        res = http.get(_ENDPOINT)
+        auth.return_value.get_token.assert_not_called()
+        request_mock.assert_not_called()
+
+    assert res.status_code == 502
+    assert res.json()["error"]["code"] == "BC_CONFIG_ERROR"
 
 
 def test_snapshot_custom_returns_empty_when_unconfigured(sandbox_env: None) -> None:

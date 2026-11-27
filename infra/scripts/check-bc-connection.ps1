@@ -11,7 +11,7 @@ if (-not (Test-Path $envFile)) { throw ".env tidak ditemukan. Salin dari .env.ex
 
 Get-Content $envFile | ForEach-Object {
     if ($_ -match '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$' -and -not $_.TrimStart().StartsWith('#')) {
-        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim('"'), 'Process')
+        [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"'''), 'Process')
     }
 }
 
@@ -21,6 +21,9 @@ foreach ($name in 'BC_TENANT_ID','BC_CLIENT_ID','BC_CLIENT_SECRET','BC_ENVIRONME
 
 $tenant = $env:BC_TENANT_ID
 $bcEnv  = $env:BC_ENVIRONMENT
+if ($bcEnv -ine 'Sandbox') {
+    throw "Hanya environment Sandbox yang diizinkan (terbaca: '$bcEnv')."
+}
 
 Write-Host "1) Mengambil token dari Entra ID..."
 $tokenResponse = Invoke-RestMethod -Method Post `

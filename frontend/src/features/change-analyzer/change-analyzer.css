@@ -1,7 +1,3 @@
-.change-analyzer.workspace-sheet {
-  max-width: 1120px;
-}
-
 .ca-help-row {
   display: flex;
   flex-wrap: wrap;
@@ -79,54 +75,6 @@
   gap: 12px;
   align-items: end;
   margin-block-end: 14px;
-}
-
-.ca-filter-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  min-width: 0;
-}
-
-.ca-filter-field label,
-.ca-filter-label {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--workspace-muted);
-}
-
-.ca-switch-field {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 32px;
-}
-
-.ca-state-box {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-  padding: 28px 20px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 6px;
-  text-align: center;
-}
-
-.ca-state-spinner {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--workspace-muted);
-}
-
-.ca-mono {
-  font-family: var(--workspace-record-font);
-}
-
-.change-analyzer .ant-pagination {
-  gap: 6px;
 }
 
 @media (max-width: 900px) {

@@ -39,7 +39,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
         <div>
           <Typography.Text strong>{record.fullName?.trim() || record.userName}</Typography.Text>
           <div>
-            <Typography.Text type="secondary" className="pa-mono">
+            <Typography.Text type="secondary" className="workspace-mono">
               {record.userName}
             </Typography.Text>
             {record.licenseType && (
@@ -48,7 +48,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
           </div>
           {record.applicationId && (
             <div>
-              <Typography.Text type="secondary" className="pa-mono">
+              <Typography.Text type="secondary" className="workspace-mono">
                 App ID: {record.applicationId}
               </Typography.Text>
             </div>
@@ -109,7 +109,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
   return (
     <div>
       <div className="pa-filter-bar">
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-search`}>Cari user atau role</label>
           <Input
             id={`${baseId}-search`}
@@ -121,7 +121,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
             onChange={event => setSearch(event.target.value)}
           />
         </div>
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-principal`}>Jenis</label>
           <Select<PrincipalFilter>
             id={`${baseId}-principal`}
@@ -134,7 +134,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
             ]}
           />
         </div>
-        <div className="pa-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-company`}>Company</label>
           <Select<string>
             id={`${baseId}-company`}
@@ -143,11 +143,11 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
             options={companyOptions}
           />
         </div>
-        <div className="pa-filter-field">
-          <span className="pa-filter-label" id={`${baseId}-super-label`}>
+        <div className="workspace-filter-field">
+          <span className="workspace-filter-label" id={`${baseId}-super-label`}>
             Hanya sensitif
           </span>
-          <div className="pa-switch-field">
+          <div className="workspace-switch-field">
             <Switch
               checked={onlySuper}
               onChange={setOnlySuper}
@@ -181,7 +181,7 @@ export function UsersTab({ users, companies, defaultExpandAll = false }: UsersTa
 
       {filtered.length === 0 ? (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
           <Empty

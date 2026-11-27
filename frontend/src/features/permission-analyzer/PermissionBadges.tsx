@@ -104,7 +104,7 @@ export function buildRoleColumns<T extends RoleAssignmentRow>(rows: T[]): Column
       key: "roleId",
       render: (value: string, row) => (
         <div className="pa-role-cell">
-          <span className="pa-mono">{value}</span>
+          <span className="workspace-mono">{value}</span>
           {row.roleName && row.roleName !== value && (
             <Typography.Text type="secondary"> · {row.roleName}</Typography.Text>
           )}
@@ -138,7 +138,7 @@ export function buildRoleColumns<T extends RoleAssignmentRow>(rows: T[]): Column
       dataIndex: "securityGroupCode",
       key: "securityGroupCode",
       render: (value?: string | null) =>
-        value?.trim() ? <span className="pa-mono">{value}</span> : "—",
+        value?.trim() ? <span className="workspace-mono">{value}</span> : "—",
     });
   }
   const width = `${(100 / cols.length).toFixed(2)}%`;

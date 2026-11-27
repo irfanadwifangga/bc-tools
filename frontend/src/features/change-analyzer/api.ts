@@ -1,5 +1,8 @@
 import createClient from "openapi-fetch";
+import { extractApiErrorMessage } from "../../api/errors";
 import type { components, paths } from "../../api/schema";
+
+export { extractApiErrorMessage as extractChangeErrorMessage };
 
 export type SchemaSnapshot = components["schemas"]["SchemaSnapshotResponse"];
 export type SnapshotEndpoint = components["schemas"]["SnapshotEndpoint"];
@@ -12,16 +15,6 @@ export type SnapshotSourceFilter = NonNullable<
 const api = createClient<paths>();
 export type ChangeAnalyzerClient = typeof api;
 
-export function extractChangeErrorMessage(body: unknown, fallback: string): string {
-  if (body && typeof body === "object" && "error" in body) {
-    const err = (body as components["schemas"]["ErrorResponse"]).error;
-    if (err?.message && err.message.trim()) {
-      return err.code ? `${err.message} (${err.code})` : err.message;
-    }
-  }
-  return fallback;
-}
-
 export async function loadSchemaSnapshot(
   source: NonNullable<SnapshotSourceFilter>,
   signal: AbortSignal,
@@ -33,7 +26,7 @@ export async function loadSchemaSnapshot(
   });
   if (!response.ok || !data) {
     throw new Error(
-      extractChangeErrorMessage(
+      extractApiErrorMessage(
         error,
         "Snapshot skema Sandbox gagal diambil. Periksa backend lokal.",
       ),

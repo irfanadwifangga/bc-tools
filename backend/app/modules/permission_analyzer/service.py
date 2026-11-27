@@ -4,11 +4,12 @@ from dataclasses import dataclass
 from typing import Literal
 
 from bc_sdk import BCClient
-from pydantic import BaseModel, ConfigDict
-from pydantic.alias_generators import to_camel
+
+from ...core.bc import CamelModel
 
 MAX_OBJECT_QUERY_LENGTH = 80
 MAX_OBJECT_MATCHES = 200
+_MAX_INT32 = 2_147_483_647
 _ROLE_FILTER_BATCH_SIZE = 5
 OBJECT_TYPES = ("TableData", "Table", "Page", "Report", "Codeunit")
 ACCESS_FILTERS = ("any", "write", "read", "insert", "modify", "delete", "execute")
@@ -23,15 +24,7 @@ class PermissionTargetNotFoundError(Exception):
     """Raised when one of the compared users or permission sets does not exist."""
 
 
-class _CamelModel(BaseModel):
-    model_config = ConfigDict(
-        alias_generator=to_camel,
-        populate_by_name=True,
-        serialize_by_alias=True,
-    )
-
-
-class UserRoleAssignment(_CamelModel):
+class UserRoleAssignment(CamelModel):
     role_id: str
     role_name: str = ""
     company: str = ""
@@ -42,7 +35,7 @@ class UserRoleAssignment(_CamelModel):
     app_name: str = ""
 
 
-class UserPermissionSummary(_CamelModel):
+class UserPermissionSummary(CamelModel):
     user_security_id: str
     user_name: str
     full_name: str = ""
@@ -54,7 +47,7 @@ class UserPermissionSummary(_CamelModel):
     assignments: list[UserRoleAssignment]
 
 
-class PermissionSetSummary(_CamelModel):
+class PermissionSetSummary(CamelModel):
     id: str
     display_name: str = ""
     scope: str = ""
@@ -62,13 +55,13 @@ class PermissionSetSummary(_CamelModel):
     extension_name: str = ""
 
 
-class PermissionUsersResponse(_CamelModel):
+class PermissionUsersResponse(CamelModel):
     users: list[UserPermissionSummary]
     permission_sets: list[PermissionSetSummary]
     companies: list[str]
 
 
-class ObjectAccessHolder(_CamelModel):
+class ObjectAccessHolder(CamelModel):
     user_security_id: str
     user_name: str
     full_name: str = ""
@@ -80,7 +73,7 @@ class ObjectAccessHolder(_CamelModel):
     security_group_code: str = ""
 
 
-class ObjectAccessMatch(_CamelModel):
+class ObjectAccessMatch(CamelModel):
     object_type: str
     object_id: int
     object_name: str
@@ -98,19 +91,19 @@ class ObjectAccessMatch(_CamelModel):
     holders: list[ObjectAccessHolder]
 
 
-class ObjectAccessSearchResponse(_CamelModel):
+class ObjectAccessSearchResponse(CamelModel):
     total_matches: int
     truncated: bool
     matches: list[ObjectAccessMatch]
 
 
-class DiffSection[ItemT](_CamelModel):
+class DiffSection[ItemT](CamelModel):
     only_left: list[ItemT]
     only_right: list[ItemT]
     same: list[ItemT]
 
 
-class DiffRoleItem(_CamelModel):
+class DiffRoleItem(CamelModel):
     role_id: str
     role_name: str = ""
     company: str = ""
@@ -120,7 +113,7 @@ class DiffRoleItem(_CamelModel):
     is_sensitive: bool
 
 
-class DiffObjectItem(_CamelModel):
+class DiffObjectItem(CamelModel):
     object_type: str
     object_id: int
     object_name: str
@@ -132,7 +125,7 @@ class DiffObjectItem(_CamelModel):
     is_sensitive: bool
 
 
-class PermissionDiffResponse(_CamelModel):
+class PermissionDiffResponse(CamelModel):
     kind: Literal["user", "role"]
     left_label: str
     right_label: str
@@ -380,10 +373,18 @@ def _odata_quote(value: str) -> str:
     return "'" + value.replace("'", "''") + "'"
 
 
+def _parse_int32_object_id(raw: str) -> int | None:
+    if not (raw.isascii() and raw.isdecimal()):
+        return None
+    value = int(raw)
+    return value if 0 <= value <= _MAX_INT32 else None
+
+
 def _object_filter_expr(query: ObjectSearchQuery) -> str:
     # BC Automation API rejects combined OR filters on expandedPermissionSets.
-    if query.query.isascii() and query.query.isdecimal():
-        return f"objectId eq {int(query.query)}"
+    object_id = _parse_int32_object_id(query.query)
+    if object_id is not None:
+        return f"objectId eq {object_id}"
     return f"contains(objectName,{_odata_quote(query.query)})"
 
 
@@ -454,6 +455,7 @@ async def search_object_access(
         )
 
     needle = query.query.casefold()
+    numeric_id = _parse_int32_object_id(query.query)
     company_fold = query.company.casefold() if query.company is not None else None
     all_matches: list[ObjectAccessMatch] = []
 
@@ -465,10 +467,15 @@ async def search_object_access(
         object_id = _int_value(row.get("objectId"))
         al_object_name = _text(row.get("alObjectName"))
         object_name = _text(row.get("objectName")) or al_object_name
+        id_matches = (
+            object_id == numeric_id
+            if numeric_id is not None
+            else needle in str(object_id)
+        )
         if (
             needle not in object_name.casefold()
             and needle not in al_object_name.casefold()
-            and needle not in str(object_id)
+            and not id_matches
         ):
             continue
 
@@ -697,18 +704,23 @@ def _diff_roles(
     left_assignments: list[UserRoleAssignment],
     right_assignments: list[UserRoleAssignment],
 ) -> DiffSection[DiffRoleItem]:
-    def to_map(
+    def to_groups(
         assignments: list[UserRoleAssignment],
-    ) -> dict[tuple[str, str, str], DiffRoleItem]:
-        mapped: dict[tuple[str, str, str], DiffRoleItem] = {}
+    ) -> dict[tuple[str, str, str, str], dict[tuple[str, str], DiffRoleItem]]:
+        grouped: dict[
+            tuple[str, str, str, str], dict[tuple[str, str], DiffRoleItem]
+        ] = {}
         for item in assignments:
-            key = (
+            group_key = (
                 item.role_id.casefold(),
                 item.company.casefold(),
                 item.scope.casefold(),
+                (item.app_id or "").casefold(),
             )
-            if key not in mapped:
-                mapped[key] = DiffRoleItem(
+            detail_key = (item.type.casefold(), item.security_group_code.casefold())
+            bucket = grouped.setdefault(group_key, {})
+            if detail_key not in bucket:
+                bucket[detail_key] = DiffRoleItem(
                     role_id=item.role_id,
                     role_name=item.role_name,
                     company=item.company,
@@ -717,18 +729,34 @@ def _diff_roles(
                     security_group_code=item.security_group_code,
                     is_sensitive=_is_super_role(item.role_id),
                 )
-        return mapped
+        return grouped
 
-    left_map = to_map(left_assignments)
-    right_map = to_map(right_assignments)
+    left_groups = to_groups(left_assignments)
+    right_groups = to_groups(right_assignments)
     only_left: list[DiffRoleItem] = []
     only_right: list[DiffRoleItem] = []
     same: list[DiffRoleItem] = []
 
-    for key in set(left_map) | set(right_map):
-        left_item = left_map.get(key)
-        right_item = right_map.get(key)
-        if left_item is not None and right_item is not None:
+    for group_key in set(left_groups) | set(right_groups):
+        left_bucket = dict(left_groups.get(group_key, {}))
+        right_bucket = dict(right_groups.get(group_key, {}))
+        for detail_key in sorted(set(left_bucket) & set(right_bucket)):
+            left_item = left_bucket.pop(detail_key)
+            right_item = right_bucket.pop(detail_key)
+            same.append(
+                DiffRoleItem(
+                    role_id=left_item.role_id,
+                    role_name=left_item.role_name or right_item.role_name,
+                    company=left_item.company,
+                    scope=left_item.scope,
+                    type=left_item.type,
+                    security_group_code=left_item.security_group_code,
+                    is_sensitive=left_item.is_sensitive,
+                )
+            )
+        left_rem = [left_bucket[k] for k in sorted(left_bucket)]
+        right_rem = [right_bucket[k] for k in sorted(right_bucket)]
+        for left_item, right_item in zip(left_rem, right_rem, strict=False):
             same.append(
                 DiffRoleItem(
                     role_id=left_item.role_id,
@@ -745,13 +773,18 @@ def _diff_roles(
                     is_sensitive=left_item.is_sensitive,
                 )
             )
-        elif left_item is not None:
-            only_left.append(left_item)
-        elif right_item is not None:
-            only_right.append(right_item)
+        paired = min(len(left_rem), len(right_rem))
+        only_left.extend(left_rem[paired:])
+        only_right.extend(right_rem[paired:])
 
-    def sort_key(item: DiffRoleItem) -> tuple[str, str, str]:
-        return (item.role_id.casefold(), item.company.casefold(), item.scope.casefold())
+    def sort_key(item: DiffRoleItem) -> tuple[str, str, str, str, str]:
+        return (
+            item.role_id.casefold(),
+            item.company.casefold(),
+            item.scope.casefold(),
+            item.type.casefold(),
+            item.security_group_code.casefold(),
+        )
 
     return DiffSection(
         only_left=sorted(only_left, key=sort_key),

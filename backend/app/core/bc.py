@@ -13,9 +13,20 @@ from bc_sdk.errors import (
     BCRequestError,
 )
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic.alias_generators import to_camel
 
 _logger = logging.getLogger(__name__)
+
+
+class CamelModel(BaseModel):
+    """Base Pydantic model serializing snake_case fields as camelCase."""
+
+    model_config = ConfigDict(
+        alias_generator=to_camel,
+        populate_by_name=True,
+        serialize_by_alias=True,
+    )
 
 
 class ErrorDetail(BaseModel):

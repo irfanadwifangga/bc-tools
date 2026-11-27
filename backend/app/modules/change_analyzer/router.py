@@ -13,8 +13,7 @@ from .service import (
     SnapshotSource,
     SnapshotSourceFilter,
     build_snapshot_response,
-    read_standard_and_automation_endpoints,
-    to_snapshot_endpoints,
+    read_snapshot_endpoints,
 )
 
 router = APIRouter(prefix="/api/v1/change-analyzer", tags=["Change Analyzer"])
@@ -67,38 +66,36 @@ async def get_schema_snapshot(
     include_automation = source in ("all", "automation")
     include_custom = source in ("all", "custom")
     custom_route = os.getenv("BC_CUSTOM_API_ROUTE", "").strip() or None
+    fetch_custom = include_custom and custom_route is not None
 
     requested_sources: list[SnapshotSource] = []
-    endpoints: list[SnapshotEndpoint] = []
+    if include_standard:
+        requested_sources.append("standard")
+    if include_automation:
+        requested_sources.append("automation")
+    if include_custom:
+        requested_sources.append("custom")
 
-    if include_standard or include_automation:
-        if include_standard:
-            requested_sources.append("standard")
-        if include_automation:
-            requested_sources.append("automation")
-        base_result = await read_bc(
-            lambda client: read_standard_and_automation_endpoints(
+    endpoints: list[SnapshotEndpoint] = []
+    if include_standard or include_automation or fetch_custom:
+        label = (
+            "snapshot metadata custom API"
+            if source == "custom"
+            else "snapshot skema API"
+        )
+        result = await read_bc(
+            lambda client: read_snapshot_endpoints(
                 client,
                 include_standard=include_standard,
                 include_automation=include_automation,
+                include_custom=fetch_custom,
             ),
-            "snapshot skema API",
+            label,
+            custom_api_route=custom_route if fetch_custom else None,
         )
-        if isinstance(base_result, JSONResponse):
-            return base_result
-        endpoints.extend(base_result)
-
-    if include_custom:
-        requested_sources.append("custom")
-        if custom_route is not None:
-            custom_result = await read_bc(
-                lambda client: client.custom_metadata.list_entities(),
-                "snapshot metadata custom API",
-                custom_api_route=custom_route,
-            )
-            if isinstance(custom_result, JSONResponse):
-                return custom_result
-            endpoints.extend(to_snapshot_endpoints("custom", custom_result))
+        if isinstance(result, JSONResponse):
+            return result
+        endpoints = result
 
     return build_snapshot_response(
         sources=requested_sources,
