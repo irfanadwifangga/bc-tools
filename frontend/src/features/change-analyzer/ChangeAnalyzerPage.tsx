@@ -160,12 +160,13 @@ const fieldColumns: ColumnsType<FieldChange> = [
     title: "Field",
     dataIndex: "name",
     key: "name",
+    width: "25%",
     render: (value: string) => <span className="workspace-mono">{value}</span>,
   },
   {
     title: "Perubahan",
     key: "kind",
-    width: 150,
+    width: "25%",
     render: (_, row) => {
       if (row.kind === "removed") return <Tag color="error">Dihapus</Tag>;
       if (row.kind === "type_changed") return <Tag color="warning">Tipe Berubah</Tag>;
@@ -176,12 +177,14 @@ const fieldColumns: ColumnsType<FieldChange> = [
     title: "Tipe Lama",
     dataIndex: "oldType",
     key: "oldType",
+    width: "25%",
     render: (value?: string) => (value ? <span className="workspace-mono">{value}</span> : "—"),
   },
   {
     title: "Tipe Baru",
     dataIndex: "newType",
     key: "newType",
+    width: "25%",
     render: (value?: string) => (value ? <span className="workspace-mono">{value}</span> : "—"),
   },
 ];
@@ -425,6 +428,7 @@ export function ChangeAnalyzerPage({
     {
       title: "Endpoint",
       key: "name",
+      width: "25%",
       render: (_, row) => (
         <div>
           <span className="workspace-mono">{row.name}</span>
@@ -442,20 +446,21 @@ export function ChangeAnalyzerPage({
       title: "Sumber",
       dataIndex: "source",
       key: "source",
-      width: 120,
+      width: "25%",
       render: (value: SnapshotSource) => <Tag>{SOURCE_LABELS[value]}</Tag>,
     },
     {
       title: "Dampak",
       dataIndex: "severity",
       key: "severity",
-      width: 140,
+      width: "25%",
       render: (value: EndpointChange["severity"]) =>
         value === "breaking" ? <Tag color="error">Breaking</Tag> : <Tag color="blue">Penambahan</Tag>,
     },
     {
       title: "Ringkasan Perubahan",
       key: "summary",
+      width: "25%",
       render: (_, row) => summarizeChange(row),
     },
   ];
