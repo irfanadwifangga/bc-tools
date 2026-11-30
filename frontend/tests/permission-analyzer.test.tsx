@@ -181,6 +181,16 @@ test("filterUsers filters by search text, principalType, company, and onlySuper"
       u => u.userSecurityId,
     ),
   ).toEqual(["u-1"]);
+  expect(
+    filterUsers(users, { search: "sg-auto", principalType: "all", company: "", onlySuper: false }).map(
+      u => u.userSecurityId,
+    ),
+  ).toEqual(["a-1"]);
+  expect(
+    filterUsers(users, { search: "super", principalType: "all", company: "", onlySuper: false }).map(
+      u => u.userSecurityId,
+    ),
+  ).toEqual(["u-1"]);
 });
 
 test("extractApiErrorMessage and OpenAPI client helpers handle GET queries and errors", async () => {

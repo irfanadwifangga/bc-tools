@@ -94,6 +94,49 @@ test("parseSnapshotJson validates schemaVersion and endpoint entries", () => {
       }),
     ),
   ).toThrow("standard, custom, atau automation");
+  expect(() =>
+    parseSnapshotJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        endpoints: [{ source: "standard", name: "x", entityType: 123, fields: [] }],
+      }),
+    ),
+  ).toThrow('entityType pada endpoint "x" wajib berupa teks.');
+  expect(() =>
+    parseSnapshotJson(
+      JSON.stringify({
+        schemaVersion: 1,
+        endpoints: [{ source: "standard", name: "x", entityType: "t", fields: "bad" }],
+      }),
+    ),
+  ).toThrow('Daftar field pada endpoint "x" harus berupa array.');
+});
+
+test("diffSnapshots flags entityType-only changes as breaking and handles identical snapshots", () => {
+  const renamedEntityBaseline: SchemaSnapshot = {
+    ...baselineSnapshot,
+    endpoints: [baselineSnapshot.endpoints[0]],
+  };
+  const renamedEntityTarget: SchemaSnapshot = {
+    ...baselineSnapshot,
+    endpoints: [
+      { ...baselineSnapshot.endpoints[0], entityType: "Microsoft.NAV.customerV2" },
+    ],
+  };
+
+  const entityDiff = diffSnapshots(renamedEntityBaseline, renamedEntityTarget);
+  expect(entityDiff.summary.breakingCount).toBe(1);
+  expect(entityDiff.summary.endpointsChanged).toBe(1);
+  expect(entityDiff.changes[0]?.entityTypeChanged).toBe(true);
+  expect(entityDiff.changes[0]?.fieldChanges).toEqual([]);
+  expect(formatDiffMarkdown(entityDiff, "v28", "v29")).toContain(
+    "entityType: `Microsoft.NAV.customer` -> `Microsoft.NAV.customerV2`",
+  );
+
+  const unchangedDiff = diffSnapshots(renamedEntityBaseline, renamedEntityBaseline);
+  expect(unchangedDiff.changes).toEqual([]);
+  expect(unchangedDiff.summary.unchangedCount).toBe(1);
+  expect(formatDiffMarkdown(unchangedDiff, "v28", "v28")).toContain("Tidak ada perubahan skema API.");
 });
 
 test("diffSnapshots classifies breaking changes, additions, unchanged endpoints, and markdown", () => {

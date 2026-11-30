@@ -27,7 +27,8 @@ import {
 } from "antd";
 import type { TourProps } from "antd";
 import type { ColumnsType } from "antd/es/table";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ChangeEvent } from "react";
+import { toErrorMessage } from "../../api/errors";
 import { PageHeader } from "../../components/PageHeader";
 import {
   loadSchemaSnapshot,
@@ -159,12 +160,13 @@ const fieldColumns: ColumnsType<FieldChange> = [
     title: "Field",
     dataIndex: "name",
     key: "name",
-    render: (value: string) => <span className="ca-mono">{value}</span>,
+    width: "25%",
+    render: (value: string) => <span className="workspace-mono">{value}</span>,
   },
   {
     title: "Perubahan",
     key: "kind",
-    width: 150,
+    width: "25%",
     render: (_, row) => {
       if (row.kind === "removed") return <Tag color="error">Dihapus</Tag>;
       if (row.kind === "type_changed") return <Tag color="warning">Tipe Berubah</Tag>;
@@ -175,13 +177,15 @@ const fieldColumns: ColumnsType<FieldChange> = [
     title: "Tipe Lama",
     dataIndex: "oldType",
     key: "oldType",
-    render: (value?: string) => (value ? <span className="ca-mono">{value}</span> : "—"),
+    width: "25%",
+    render: (value?: string) => (value ? <span className="workspace-mono">{value}</span> : "—"),
   },
   {
     title: "Tipe Baru",
     dataIndex: "newType",
     key: "newType",
-    render: (value?: string) => (value ? <span className="ca-mono">{value}</span> : "—"),
+    width: "25%",
+    render: (value?: string) => (value ? <span className="workspace-mono">{value}</span> : "—"),
   },
 ];
 
@@ -211,6 +215,7 @@ export function ChangeAnalyzerPage({
   const [tourStep, setTourStep] = useState(0);
 
   const requestRef = useRef<AbortController | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const baselineFileRef = useRef<HTMLInputElement | null>(null);
   const targetFileRef = useRef<HTMLInputElement | null>(null);
   const snapshotBarRef = useRef<HTMLDivElement | null>(null);
@@ -219,7 +224,10 @@ export function ChangeAnalyzerPage({
   const summaryGridRef = useRef<HTMLDivElement | null>(null);
   const filterBarRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => () => requestRef.current?.abort(), []);
+  useEffect(() => () => {
+    requestRef.current?.abort();
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+  }, []);
 
   async function fetchLive(assignTo: "target" | "baseline" | "download") {
     requestRef.current?.abort();
@@ -234,7 +242,7 @@ export function ChangeAnalyzerPage({
       setLiveState({ status: "ready", data });
       if (assignTo === "baseline") {
         setBaseline(data);
-      } else {
+      } else if (assignTo === "target") {
         setTarget(data);
       }
       if (assignTo === "download") {
@@ -242,11 +250,10 @@ export function ChangeAnalyzerPage({
       }
     } catch (reason) {
       if (controller.signal.aborted) return;
-      const message =
-        reason instanceof Error && !(reason instanceof TypeError) && reason.message
-          ? reason.message
-          : "Snapshot skema Sandbox gagal diambil. Periksa backend lokal.";
-      setLiveState({ status: "error", message });
+      setLiveState({
+        status: "error",
+        message: toErrorMessage(reason, "Snapshot skema Sandbox gagal diambil. Periksa backend lokal."),
+      });
     }
   }
 
@@ -268,12 +275,19 @@ export function ChangeAnalyzerPage({
     }
   }
 
-  async function handleFileSelect(side: "baseline" | "target", file: File | undefined) {
+  async function handleFileSelect(side: "baseline" | "target", event: ChangeEvent<HTMLInputElement>) {
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
-    const text = await file.text();
-    if (side === "baseline") setBaselineText(text);
-    else setTargetText(text);
-    applyJsonText(side, text);
+    try {
+      const text = await file.text();
+      if (side === "baseline") setBaselineText(text);
+      else setTargetText(text);
+      applyJsonText(side, text);
+    } catch {
+      setParseError("File JSON gagal dibaca.");
+    }
   }
 
   const diff: SchemaDiffResult | null = useMemo(() => {
@@ -294,15 +308,27 @@ export function ChangeAnalyzerPage({
   }, [diff, onlyBreaking, sourceFilter, search]);
 
   async function copyMarkdown() {
-    if (!diff || !baseline || !target || !navigator.clipboard) return;
+    if (!diff || !baseline || !target) return;
+    if (!navigator.clipboard?.writeText) {
+      setParseError("Clipboard browser tidak tersedia. Salin ringkasan secara manual.");
+      return;
+    }
     const text = formatDiffMarkdown(
       diff,
       snapshotMetaLabel(baseline, "Baseline"),
       snapshotMetaLabel(target, "Target"),
     );
-    await navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
+      setCopied(true);
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
+        setCopied(false);
+      }, 2000);
+    } catch {
+      setParseError("Gagal menyalin ringkasan Markdown ke clipboard.");
+    }
   }
 
   function loadDemoSimulation() {
@@ -328,6 +354,10 @@ export function ChangeAnalyzerPage({
 
   function resetAll() {
     requestRef.current?.abort();
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     if (baselineFileRef.current) baselineFileRef.current.value = "";
     if (targetFileRef.current) targetFileRef.current.value = "";
     setLiveState({ status: "idle" });
@@ -345,7 +375,7 @@ export function ChangeAnalyzerPage({
 
   function startTour() {
     setGuideOpen(false);
-    if (!baseline && !target) {
+    if (!baseline || !target) {
       loadDemoSimulation();
     }
     setTourStep(0);
@@ -398,12 +428,13 @@ export function ChangeAnalyzerPage({
     {
       title: "Endpoint",
       key: "name",
+      width: "25%",
       render: (_, row) => (
         <div>
-          <span className="ca-mono">{row.name}</span>
+          <span className="workspace-mono">{row.name}</span>
           {row.entityTypeChanged && (
             <div>
-              <Typography.Text type="secondary" className="ca-mono">
+              <Typography.Text type="secondary" className="workspace-mono">
                 {row.baselineEntityType} → {row.targetEntityType}
               </Typography.Text>
             </div>
@@ -415,27 +446,28 @@ export function ChangeAnalyzerPage({
       title: "Sumber",
       dataIndex: "source",
       key: "source",
-      width: 120,
+      width: "25%",
       render: (value: SnapshotSource) => <Tag>{SOURCE_LABELS[value]}</Tag>,
     },
     {
       title: "Dampak",
       dataIndex: "severity",
       key: "severity",
-      width: 140,
+      width: "25%",
       render: (value: EndpointChange["severity"]) =>
         value === "breaking" ? <Tag color="error">Breaking</Tag> : <Tag color="blue">Penambahan</Tag>,
     },
     {
       title: "Ringkasan Perubahan",
       key: "summary",
+      width: "25%",
       render: (_, row) => summarizeChange(row),
     },
   ];
 
   return (
     <section
-      className="workspace-sheet change-analyzer"
+      className="workspace-sheet workspace-sheet--wide change-analyzer"
       aria-labelledby="change-analyzer-title"
     >
       <PageHeader
@@ -473,7 +505,7 @@ export function ChangeAnalyzerPage({
       </div>
 
       <div className="ca-snapshot-bar" ref={snapshotBarRef}>
-        <div className="ca-filter-field">
+        <div className="workspace-filter-field">
           <label htmlFor={`${baseId}-source`}>Sumber $metadata Sandbox</label>
           <Select<NonNullable<SnapshotSourceFilter>>
             id={`${baseId}-source`}
@@ -501,7 +533,7 @@ export function ChangeAnalyzerPage({
 
       {liveState.status === "loading" && (
         <div
-          className="ca-state-box"
+          className="workspace-state-box"
           role="status"
           aria-live="polite"
           style={{
@@ -510,7 +542,7 @@ export function ChangeAnalyzerPage({
             marginBottom: token.marginMD,
           }}
         >
-          <div className="ca-state-spinner">
+          <div className="workspace-state-spinner">
             <Spin />
             <span>Mengambil snapshot $metadata dari Sandbox…</span>
           </div>
@@ -556,12 +588,14 @@ export function ChangeAnalyzerPage({
               type="file"
               accept=".json,application/json"
               className="ca-file-input"
+              tabIndex={-1}
               aria-label="Unggah file JSON Baseline"
-              onChange={event => void handleFileSelect("baseline", event.target.files?.[0])}
+              onChange={event => void handleFileSelect("baseline", event)}
             />
             <Button
               size="small"
               icon={<UploadOutlined aria-hidden="true" />}
+              aria-label="Unggah JSON Baseline"
               onClick={() => baselineFileRef.current?.click()}
             >
               Unggah JSON
@@ -569,6 +603,7 @@ export function ChangeAnalyzerPage({
             <Button
               size="small"
               disabled={liveState.status === "loading"}
+              aria-label="Pakai Live Sandbox sebagai Baseline"
               onClick={() =>
                 liveState.status === "ready"
                   ? setBaseline(liveState.data)
@@ -586,7 +621,11 @@ export function ChangeAnalyzerPage({
             aria-label="JSON snapshot Baseline"
           />
           <div>
-            <Button size="small" onClick={() => applyJsonText("baseline", baselineText)}>
+            <Button
+              size="small"
+              aria-label="Muat Baseline dari teks JSON"
+              onClick={() => applyJsonText("baseline", baselineText)}
+            >
               Muat dari teks JSON
             </Button>
           </div>
@@ -611,12 +650,14 @@ export function ChangeAnalyzerPage({
               type="file"
               accept=".json,application/json"
               className="ca-file-input"
+              tabIndex={-1}
               aria-label="Unggah file JSON Target"
-              onChange={event => void handleFileSelect("target", event.target.files?.[0])}
+              onChange={event => void handleFileSelect("target", event)}
             />
             <Button
               size="small"
               icon={<UploadOutlined aria-hidden="true" />}
+              aria-label="Unggah JSON Target"
               onClick={() => targetFileRef.current?.click()}
             >
               Unggah JSON
@@ -624,6 +665,7 @@ export function ChangeAnalyzerPage({
             <Button
               size="small"
               disabled={liveState.status === "loading"}
+              aria-label="Pakai Live Sandbox sebagai Target"
               onClick={() =>
                 liveState.status === "ready" ? setTarget(liveState.data) : void fetchLive("target")
               }
@@ -639,7 +681,11 @@ export function ChangeAnalyzerPage({
             aria-label="JSON snapshot Target"
           />
           <div>
-            <Button size="small" onClick={() => applyJsonText("target", targetText)}>
+            <Button
+              size="small"
+              aria-label="Muat Target dari teks JSON"
+              onClick={() => applyJsonText("target", targetText)}
+            >
               Muat dari teks JSON
             </Button>
           </div>
@@ -648,7 +694,7 @@ export function ChangeAnalyzerPage({
 
       {!diff && (
         <div
-          className="ca-state-box"
+          className="workspace-state-box"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
           <Empty
@@ -698,7 +744,7 @@ export function ChangeAnalyzerPage({
           </div>
 
           <div className="ca-filter-bar" ref={filterBarRef}>
-            <div className="ca-filter-field">
+            <div className="workspace-filter-field">
               <label htmlFor={`${baseId}-search`}>Cari endpoint atau field</label>
               <Input
                 id={`${baseId}-search`}
@@ -709,7 +755,7 @@ export function ChangeAnalyzerPage({
                 onChange={event => setSearch(event.target.value)}
               />
             </div>
-            <div className="ca-filter-field">
+            <div className="workspace-filter-field">
               <label htmlFor={`${baseId}-src-filter`}>Filter sumber</label>
               <Select<"all" | SnapshotSource>
                 id={`${baseId}-src-filter`}
@@ -723,11 +769,11 @@ export function ChangeAnalyzerPage({
                 ]}
               />
             </div>
-            <div className="ca-filter-field">
-              <span className="ca-filter-label" id={`${baseId}-breaking-label`}>
+            <div className="workspace-filter-field">
+              <span className="workspace-filter-label" id={`${baseId}-breaking-label`}>
                 Hanya breaking
               </span>
-              <div className="ca-switch-field">
+              <div className="workspace-switch-field">
                 <Switch
                   checked={onlyBreaking}
                   onChange={setOnlyBreaking}
@@ -746,7 +792,7 @@ export function ChangeAnalyzerPage({
 
           {filteredChanges.length === 0 ? (
             <div
-              className="ca-state-box"
+              className="workspace-state-box"
               style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
             >
               <Empty
@@ -778,6 +824,7 @@ export function ChangeAnalyzerPage({
                     columns={fieldColumns}
                     dataSource={record.fieldChanges}
                     size="small"
+                    scroll={{ x: 480 }}
                     pagination={false}
                   />
                 ),

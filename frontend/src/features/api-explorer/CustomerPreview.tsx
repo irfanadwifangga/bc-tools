@@ -10,6 +10,7 @@ import {
   SortAscendingOutlined,
 } from "@ant-design/icons";
 import { useEffect, useId, useRef, useState } from "react";
+import { toErrorMessage } from "../../api/errors";
 import { CustomerPreviewData, type PreviewFormat } from "./CustomerPreviewData";
 import {
   loadCustomerPreview, loadItemPreview, PREVIEW_FIELDS, selectedPreviewFields,
@@ -66,9 +67,10 @@ export function CustomerPreview({ resource, query, onQueryChange }: {
       if (!controller.signal.aborted) setPreview({ status: "ready", rows, totalCount });
     } catch (reason) {
       if (!controller.signal.aborted) {
-        const message = reason instanceof Error && !(reason instanceof TypeError)
-          ? reason.message : "Contoh data gagal dimuat. Periksa backend lokal.";
-        setPreview({ status: "error", message });
+        setPreview({
+          status: "error",
+          message: toErrorMessage(reason, "Contoh data gagal dimuat. Periksa backend lokal."),
+        });
       }
     } finally {
       request.current = null;

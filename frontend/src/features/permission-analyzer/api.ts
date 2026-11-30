@@ -1,5 +1,8 @@
 import createClient from "openapi-fetch";
+import { extractApiErrorMessage } from "../../api/errors";
 import type { components, paths } from "../../api/schema";
+
+export { extractApiErrorMessage };
 
 export type UserRoleAssignment = components["schemas"]["UserRoleAssignment"];
 export type UserPermissionSummary = components["schemas"]["UserPermissionSummary"];
@@ -42,16 +45,6 @@ export interface UserFilterOptions {
 
 const api = createClient<paths>();
 export type PermissionClient = typeof api;
-
-export function extractApiErrorMessage(body: unknown, fallback: string): string {
-  if (body && typeof body === "object" && "error" in body) {
-    const err = (body as components["schemas"]["ErrorResponse"]).error;
-    if (err?.message && err.message.trim()) {
-      return err.code ? `${err.message} (${err.code})` : err.message;
-    }
-  }
-  return fallback;
-}
 
 export async function loadPermissionUsers(
   signal: AbortSignal,

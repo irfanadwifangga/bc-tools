@@ -634,3 +634,84 @@ def test_diff_user_batches_expanded_role_filters_by_five(
         " or ".join(f"roleId eq '{role_id}'" for role_id in many_roles[:5]),
         f"roleId eq '{many_roles[5]}'",
     ]
+
+
+def test_objects_search_handles_leading_zero_and_over_int32_queries(
+    sandbox_config: None,
+) -> None:
+    seen_filters: list[str | None] = []
+
+    async def list_records(
+        entity: str, *, company_scoped: bool = True, filter_expr: str | None = None
+    ) -> list[dict[str, object]]:
+        if entity == "expandedPermissionSets":
+            seen_filters.append(filter_expr)
+            if filter_expr == "objectId eq 18":
+                return _sample_expanded_permission_sets()[1:2]
+            return []
+        mapping = {
+            "accessControls": _sample_user_permission_sets(),
+            "usersPermissions": _sample_users_permissions(),
+        }
+        return mapping[entity]
+
+    with patch(_FACTORY) as factory, TestClient(app) as http:
+        factory.return_value.automation.list_records = AsyncMock(
+            side_effect=list_records
+        )
+        leading_zero = http.get(f"{_BASE}/objects", params={"query": "018"})
+        over_int32 = http.get(f"{_BASE}/objects", params={"query": "99999999999"})
+
+    assert leading_zero.status_code == 200
+    assert [m["objectId"] for m in leading_zero.json()["matches"]] == [18]
+    assert over_int32.status_code == 200
+    assert over_int32.json() == {"totalMatches": 0, "truncated": False, "matches": []}
+    assert seen_filters == [
+        "objectId eq 18",
+        "contains(objectName,'99999999999')",
+    ]
+
+
+def test_diff_user_preserves_duplicate_role_with_different_assignment_type(
+    sandbox_config: None,
+) -> None:
+    extra_user_sets = _sample_user_permission_sets() + [
+        {
+            "userSecurityId": _USER_2,
+            "roleId": "D365 READ",
+            "roleName": "Dynamics 365 Read",
+            "company": "CRONUS",
+            "scope": "System",
+            "type": "Direct",
+            "securityGroupCode": "",
+            "appId": _ZERO_GUID,
+        }
+    ]
+
+    async def list_records(
+        entity: str, *, company_scoped: bool = True, filter_expr: str | None = None
+    ) -> list[dict[str, object]]:
+        mapping = {
+            "usersPermissions": _sample_users_permissions(),
+            "accessControls": extra_user_sets,
+            "expandedPermissionSets": _sample_expanded_permission_sets(),
+        }
+        return mapping[entity]
+
+    with patch(_FACTORY) as factory, TestClient(app) as http:
+        factory.return_value.automation.list_records = AsyncMock(
+            side_effect=list_records
+        )
+        res = http.get(
+            f"{_BASE}/diff",
+            params={"kind": "user", "left": _USER_2, "right": _USER_1},
+        )
+
+    assert res.status_code == 200
+    only_left = res.json()["roleDiff"]["onlyLeft"]
+    assert [
+        (item["roleId"], item["type"], item["securityGroupCode"]) for item in only_left
+    ] == [
+        ("D365 READ", "Direct", ""),
+        ("D365 READ", "Security Group", "SG-READ"),
+    ]

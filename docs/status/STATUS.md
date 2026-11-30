@@ -66,6 +66,8 @@ _Terakhir diperbarui: 2026-11-27_
 
 - **Fase 3 — Change Analyzer (`B-12`, API Schema Snapshot & Diff):** Menambah `GET /api/v1/change-analyzer/snapshot` (`backend/app/modules/change_analyzer/`) yang membaca `$metadata` `standard`, `custom`, dan `automation` secara GET-only via `bc_sdk`, regenerasi `frontend/src/api/schema.d.ts`, serta menambah halaman `#change-analyzer` (ekspor/unggah/tempel snapshot JSON, perbandingan terhadap Live Sandbox atau dua file snapshot, klasifikasi *Breaking* vs *Penambahan*, salin ringkasan Markdown, modal **Panduan Penggunaan**, `<Tour>` *step-by-step*, tombol simulasi, dan tombol **Reset**). Seluruh unit test mock Python (`160 passed`) dan frontend (`53 pass`) lulus; pada 2026-11-27 Irfan memverifikasi simulasi/Reset dan pengambilan snapshot live Sandbox (`DEMO COMPANY`) lulus di browser.
 
+- **Audit & Poles Menyeluruh Repo (pasca-`v0.4.0`):** Menambah job `frontend-checks` di `.github/workflows/ci.yml`, menyatukan `CamelModel` (`backend/app/core/bc.py`), `frontend/src/api/errors.ts`, dan class CSS `.workspace-*` (`frontend/src/app/styles.css`), menggabungkan sesi `read_bc` di `change_analyzer/router.py`, memperbaiki pencarian ID nol-awal/`>Int32` & key `_diff_roles` di `permission_analyzer/service.py`, menambah guard `Sandbox` di `infra/scripts/check-bc-connection.ps1`, memperbaiki bug tombol **Unduh Baseline JSON** & `copyMarkdown`/file input/`startTour`/overflow di `ChangeAnalyzerPage.tsx` + `catalog.css`, serta menambah unit test (`163 passed` Python, `55 pass` frontend).
+
 ## Blocker dan pertanyaan terbuka
 | # | Pertanyaan | Pemilik | Dibutuhkan sebelum |
 |---|---|---|---|

@@ -1,6 +1,7 @@
 import { Alert, Button, Skeleton, Spin, Tabs, theme } from "antd";
 import { ReloadOutlined } from "@ant-design/icons";
 import { useEffect, useRef, useState } from "react";
+import { toErrorMessage } from "../../api/errors";
 import { PageHeader } from "../../components/PageHeader";
 import {
   loadPermissionUsers,
@@ -54,11 +55,10 @@ export function PermissionAnalyzerPage({
       },
       reason => {
         if (controller.signal.aborted) return;
-        const message =
-          reason instanceof Error && !(reason instanceof TypeError) && reason.message
-            ? reason.message
-            : "Data Permission Analyzer gagal dimuat. Periksa backend lokal.";
-        setState({ status: "error", message });
+        setState({
+          status: "error",
+          message: toErrorMessage(reason, "Data Permission Analyzer gagal dimuat. Periksa backend lokal."),
+        });
       },
     );
 
@@ -75,7 +75,7 @@ export function PermissionAnalyzerPage({
 
   return (
     <section
-      className="workspace-sheet permission-analyzer"
+      className="workspace-sheet workspace-sheet--wide permission-analyzer"
       aria-labelledby="permission-analyzer-title"
     >
       <PageHeader
@@ -86,12 +86,12 @@ export function PermissionAnalyzerPage({
 
       {state.status === "loading" && (
         <div
-          className="pa-state-box"
+          className="workspace-state-box"
           role="status"
           aria-live="polite"
           style={{ background: token.colorBgContainer, borderColor: token.colorBorderSecondary }}
         >
-          <div className="pa-state-spinner">
+          <div className="workspace-state-spinner">
             <Spin />
             <span>Memuat data user dan permission set Sandbox…</span>
           </div>

@@ -78,24 +78,9 @@
 .catalog-source { margin-inline-start: 8px; color: var(--workspace-muted); font-size: 0.8rem; }
 .catalog-source-error { margin-block-end: 16px; }
 .catalog-state-box {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 16px;
-  padding: 28px 20px;
   margin-block: 16px;
-  border: 1px solid var(--workspace-line);
-  border-radius: 6px;
-  text-align: center;
 }
 .catalog-state-banner { margin-block-end: 14px; }
-.catalog-state-spinner {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  color: var(--workspace-muted);
-}
 .catalog-empty-inline { padding: 16px 0; }
 .catalog-modal-title {
   display: inline-flex;
@@ -184,6 +169,10 @@
 .preview-controls-row .preview-order,
 .preview-controls-row .preview-number,
 .preview-controls-row .preview-name { width: 100%; }
+@media (max-width: 720px) {
+  .preview-controls-row { grid-template-columns: 1fr 1fr; }
+  .preview-controls-row .preview-limit { width: 100%; }
+}
 @media (max-width: 560px) {
   .ant-modal-body { max-height: 75dvh; overflow-y: auto; }
   .preview-controls-row { grid-template-columns: 1fr; }
